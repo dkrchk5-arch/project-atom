@@ -1,30 +1,35 @@
 # PROJECT: ATOM
 
-An original 2D pixel-art physics sandbox. A small experimental world for playing with materials, gravity, and reactions.
+An original 2D pixel-art material sandbox.
 
-## Current build — 0.01
+## Build 0.02 — rebuilt foundation
 
-The first playable foundation includes:
-- A pixel-grid simulation with sand, water, stone, wood, fire, and smoke.
-- Falling granular particles, flowing liquid, rising gases, and basic fire spread.
-- Brush, eraser, and line tools.
-- Adjustable brush size, pause, clear, and reset controls.
-- Keyboard shortcuts: 1–6 select materials, B brush, E eraser, L line, Space pause.
+The first dashboard-like mock-up was discarded. This build changes the presentation and rendering direction:
+- An immersive test chamber instead of a generic editor dashboard.
+- A compact bottom tool dock and a small in-world status display.
+- Per-particle color variation stored with the particle, avoiding the vertical striping artifact in the first renderer.
+- A chamber with structural boundaries and a small starting material bed.
+- Sand, water, stone, wood, fire, and smoke; brush, eraser, line, brush sizing, pause, and reset.
 
-## Run locally
+## Run
 
-No build step or dependencies are required. Open `index.html` in a modern browser, or serve this folder with any static HTTP server.
+Open `index.html` in a modern browser. No build step or external runtime dependencies are required. The interface loads Manrope and DM Mono from Google Fonts; system fallbacks are included.
+
+## Controls
+
+- Left mouse: place selected material.
+- Right mouse: erase.
+- Mouse wheel: change brush size.
+- 1–6: select material.
+- B / E / L: brush / eraser / line.
+- Space: pause.
 
 ## Project structure
 
-- `index.html` — application shell and interface.
-- `styles.css` — visual system and responsive layout.
-- `src/main.js` — particle grid, simulation, tools, and rendering.
+- `index.html` — game shell and HUD.
+- `styles.css` — visual system.
+- `src/main.js` — grid simulation, materials, tools, rendering.
 
-## Direction
+## Honest status
 
-This is an original project, not a recreation of WreckBox. The long-term goal is a tactile, systemic sandbox with richer material interactions, structural behavior, controllable entities, sound, and saveable experiments.
-
-## Status
-
-Pre-alpha. The current build is a foundation, not a finished game.
+Pre-alpha foundation. This is not yet a complete sandbox. Structural breakage, robust liquid pressure, temperature transfer, entities, audio, save/load, and a proper content pipeline are not implemented yet.
