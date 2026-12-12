@@ -282,8 +282,8 @@ func _input(event: InputEvent) -> void:
                     erase_drag = false
                     previous_cell = _screen_to_cell(event.position)
                     _paint_at(previous_cell, false)
-            else:
-                previous_cell = Vector2i(-1, -1)
+                else:
+                    previous_cell = Vector2i(-1, -1)
         elif event.button_index == MOUSE_BUTTON_RIGHT:
             drawing = event.pressed
             erase_drag = true
