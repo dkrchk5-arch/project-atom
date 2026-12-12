@@ -1,0 +1,2 @@
+Native Godot build revision: 2026-12-12
+This marker exists to trigger a clean Windows export from the complete native project tree.
