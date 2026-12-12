@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#171a19">
+  <meta name="description" content="PROJECT: ATOM — экспериментальная пиксельная физическая песочница.">
+  <title>PROJECT: ATOM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="PROJECT ATOM home">
+        <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-name">PROJECT<span>:</span> ATOM</span>
+        <span class="build-tag">SANDBOX / 0.01</span>
+      </a>
+      <div class="topbar-center"><span class="live-dot"></span> EXPERIMENTAL ENVIRONMENT</div>
+      <div class="topbar-actions">
+        <button class="icon-button" id="pauseButton" title="Пауза (Space)" aria-label="Пауза"><span id="pauseIcon">Ⅱ</span></button>
+        <button class="icon-button" id="clearButton" title="Очистить мир" aria-label="Очистить мир">⌫</button>
+        <button class="run-button" id="resetButton"><span>↺</span> СБРОСИТЬ</button>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <aside class="tool-rail">
+        <div class="rail-label">ИНСТРУМЕНТЫ</div>
+        <button class="tool-button active" data-tool="brush" title="Кисть (B)"><span class="tool-glyph">╱</span><small>Кисть</small></button>
+        <button class="tool-button" data-tool="erase" title="Ластик (E)"><span class="tool-glyph">⌫</span><small>Ластик</small></button>
+        <button class="tool-button" data-tool="line" title="Линия (L)"><span class="tool-glyph">／</span><small>Линия</small></button>
+        <div class="rail-divider"></div>
+        <div class="rail-label">РАЗМЕР</div>
+        <div class="size-control"><input id="brushSize" type="range" min="1" max="14" value="4"><output id="brushSizeValue">4</output></div>
+        <div class="rail-hint">Колёсико<br>мыши</div>
+        <div class="rail-bottom"><span class="keycap">B</span><span class="keycap">E</span><span class="keycap">L</span></div>
+      </aside>
+
+      <section class="sim-area">
+        <div class="sim-heading">
+          <div><span class="eyebrow">ЛАБОРАТОРИЯ / СЦЕНА 01</span><h1>Песочница <span>частиц</span></h1></div>
+          <div class="scene-meta"><span>180 × 100</span><span class="meta-separator">/</span><span>2D GRID</span></div>
+        </div>
+        <div class="canvas-frame">
+          <div class="canvas-topline"><span><i class="tiny-live"></i> SIMULATION RUNNING</span><span id="cursorReadout">X: — &nbsp; Y: —</span></div>
+          <canvas id="world" width="180" height="100" aria-label="Поле физической песочницы"></canvas>
+          <div class="canvas-overlay" id="emptyHint"><span class="hint-cross">＋</span><strong>СОЗДАЙ СВОЙ МИР</strong><small>Выбери материал и рисуй на поле</small></div>
+          <div class="canvas-corner corner-tl"></div><div class="canvas-corner corner-br"></div>
+        </div>
+        <div class="sim-footer">
+          <div class="sim-instruction"><span class="mouse-icon">◉</span> ЛКМ — добавить материал <span class="instruction-divider">·</span> ПКМ — удалить</div>
+          <div class="sim-stats"><span id="particleCount">0</span> ЧАСТИЦ <span class="instruction-divider">·</span> <span id="fpsCount">60</span> FPS</div>
+        </div>
+      </section>
+
+      <aside class="material-panel">
+        <div class="panel-heading"><div><span class="eyebrow">БИБЛИОТЕКА</span><h2>Материалы</h2></div><span class="material-count">06</span></div>
+        <div class="material-group-label">ОСНОВНЫЕ</div>
+        <div class="material-list">
+          <button class="material-button selected" data-material="sand"><span class="material-swatch sand"></span><span class="material-info"><b>Песок</b><small>Сыпучий · зернистый</small></span><span class="material-key">1</span></button>
+          <button class="material-button" data-material="water"><span class="material-swatch water"></span><span class="material-info"><b>Вода</b><small>Жидкость · текучая</small></span><span class="material-key">2</span></button>
+          <button class="material-button" data-material="stone"><span class="material-swatch stone"></span><span class="material-info"><b>Камень</b><small>Твёрдый · статичный</small></span><span class="material-key">3</span></button>
+          <button class="material-button" data-material="wood"><span class="material-swatch wood"></span><span class="material-info"><b>Древесина</b><small>Твёрдый · горючий</small></span><span class="material-key">4</span></button>
+        </div>
+        <div class="material-group-label secondary-label">РЕАКТИВНЫЕ</div>
+        <div class="material-list">
+          <button class="material-button" data-material="fire"><span class="material-swatch fire"></span><span class="material-info"><b>Огонь</b><small>Энергия · температура</small></span><span class="material-key">5</span></button>
+          <button class="material-button" data-material="smoke"><span class="material-swatch smoke"></span><span class="material-info"><b>Дым</b><small>Газ · поднимается</small></span><span class="material-key">6</span></button>
+        </div>
+        <div class="material-detail" id="materialDetail"><div class="detail-title"><span class="detail-dot sand-dot"></span> АКТИВНЫЙ МАТЕРИАЛ</div><strong id="selectedName">Песок</strong><p id="selectedDescription">Гравитация тянет частицы вниз. Песок обтекает препятствия и накапливается в кучах.</p></div>
+        <div class="panel-bottom"><span class="status-square"></span> МОДЕЛЬ ЧАСТИЦ АКТИВНА</div>
+      </aside>
+    </section>
+    <footer class="statusbar"><span>PROJECT: ATOM <span class="muted">/ PHYSICS PLAYGROUND</span></span><span class="status-center">ЛОКАЛЬНАЯ СИМУЛЯЦИЯ <span class="muted">·</span> БЕЗ СОХРАНЕНИЯ</span><span class="version">PRE-ALPHA <b>0.01.0</b></span></footer>
+  </main>
+  <script src="./src/main.js"></script>
+</body>
+</html>
