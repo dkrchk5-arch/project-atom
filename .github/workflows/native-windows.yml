@@ -3,12 +3,14 @@ name: ATOM Native Windows Build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "preview/**"
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -52,3 +54,17 @@ jobs:
             build/PROJECT_ATOM-preview.png
           if-no-files-found: error
           retention-days: 14
+      - name: Publish preview image to repository
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p preview
+          cp build/PROJECT_ATOM-preview.png preview/latest.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add preview/latest.png
+          if git diff --cached --quiet; then
+            echo "Preview image is unchanged"
+          else
+            git commit -m "Publish latest PROJECT ATOM preview"
+            git push
+          fi
