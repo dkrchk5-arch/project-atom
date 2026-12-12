@@ -1,0 +1,43 @@
+name: ATOM Native Windows Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+      - name: Validate source tree
+        run: |
+          test -f project.godot
+          test -f scenes/main.tscn
+          test -f scripts/main.gd
+          grep -q 'scripts/main.gd' scenes/main.tscn
+      - name: Parse and run headless
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 5 2>&1 | tee /tmp/atom.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed loading resource|ERROR:' /tmp/atom.log; then exit 1; fi
+      - name: Export
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" build/PROJECT_ATOM.exe
+          test -s build/PROJECT_ATOM.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT-ATOM-Windows
+          path: build/PROJECT_ATOM.exe
+          if-no-files-found: error
+          retention-days: 14
