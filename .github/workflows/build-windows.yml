@@ -1,0 +1,36 @@
+name: Build PROJECT ATOM for Windows
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Godot 4.7.2 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+      - name: Validate project import
+        run: godot --headless --editor --path . --quit
+      - name: Export Windows executable
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" build/PROJECT_ATOM.exe
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT-ATOM-Windows
+          path: |
+            build/PROJECT_ATOM.exe
+          if-no-files-found: error
+          retention-days: 14
