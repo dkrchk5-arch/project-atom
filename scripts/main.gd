@@ -162,10 +162,10 @@ func _step_cell(x: int, y: int) -> void:
         for direction in [side, -side]:
             var run := rng.randi_range(1, 5 if kind == WATER else 3)
             for distance in range(1, run + 1):
-                var nx := x + direction * distance
+                var nx: int = x + direction * distance
                 if nx <= 1 or nx >= SW - 2:
                     break
-                var ni := y * SW + nx
+                var ni: int = y * SW + nx
                 if cells[ni] == CELL_EMPTY:
                     if distance == run:
                         _swap(i, ni)
@@ -413,7 +413,7 @@ func _draw_material_dock() -> void:
     draw_string(font, Vector2(18, 677), "LIBRARY", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#89917f"))
     for i in range(MAT_IDS.size()):
         var rect := Rect2(235 + i * 108, 644, 101, 58)
-        var active := selected_material == MAT_IDS[i]
+        var active: bool = selected_material == MAT_IDS[i]
         draw_rect(rect, Color("#3a4030") if active else Color("#272e26"))
         draw_rect(rect, Color("#b79a69") if active else Color("#424b3d"), false, 1.0)
         draw_rect(Rect2(rect.position + Vector2(9, 13), Vector2(27, 27)), MAT_COLORS[i])
