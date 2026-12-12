@@ -245,7 +245,13 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode == KEY_SPACE:
+        if event.ctrl_pressed and event.keycode == KEY_S:
+            _save_world()
+            get_viewport().set_input_as_handled()
+        elif event.ctrl_pressed and event.keycode == KEY_O:
+            _load_world()
+            get_viewport().set_input_as_handled()
+        elif event.keycode == KEY_SPACE:
             paused = not paused
             get_viewport().set_input_as_handled()
         elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
@@ -266,11 +272,16 @@ func _input(event: InputEvent) -> void:
         elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
             brush_size = maxi(1, brush_size - 1)
         elif event.button_index == MOUSE_BUTTON_LEFT:
-            drawing = event.pressed
-            if drawing:
-                erase_drag = false
+            if event.pressed and not WORLD_RECT.has_point(event.position):
+                drawing = false
                 _handle_click(event.position)
-                previous_cell = _screen_to_cell(event.position)
+                previous_cell = Vector2i(-1, -1)
+            else:
+                drawing = event.pressed
+                if drawing:
+                    erase_drag = false
+                    previous_cell = _screen_to_cell(event.position)
+                    _paint_at(previous_cell, false)
             else:
                 previous_cell = Vector2i(-1, -1)
         elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -416,3 +427,40 @@ func _draw_status() -> void:
     draw_rect(Rect2(0, 56, 1280, 1), Color("#59614e", 0.35))
     draw_string(font, Vector2(80, 628), "LMB  PLACE     RMB  ERASE     SPACE  PAUSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9aa18e"))
     draw_string(font, Vector2(1040, 628), "CELLS  %06d     FPS  %02d" % [world_count, fps_value], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#b5a27e"))
+
+func _save_world() -> void:
+    var payload := {
+        "version": 1,
+        "cells": cells.hex_encode(),
+        "variants": variants.hex_encode(),
+        "life": life.hex_encode()
+    }
+    var file := FileAccess.open("user://atom_world.json", FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify(payload))
+        file.close()
+
+func _load_world() -> void:
+    if not FileAccess.file_exists("user://atom_world.json"):
+        return
+    var file := FileAccess.open("user://atom_world.json", FileAccess.READ)
+    if file == null:
+        return
+    var parsed = JSON.parse_string(file.get_as_text())
+    file.close()
+    if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != 1:
+        return
+    var loaded_cells := PackedByteArray()
+    var loaded_variants := PackedByteArray()
+    var loaded_life := PackedByteArray()
+    if loaded_cells.hex_decode(parsed.get("cells", "")) != OK:
+        return
+    if loaded_variants.hex_decode(parsed.get("variants", "")) != OK:
+        return
+    if loaded_life.hex_decode(parsed.get("life", "")) != OK:
+        return
+    if loaded_cells.size() != SW * SH or loaded_variants.size() != SW * SH or loaded_life.size() != SW * SH:
+        return
+    cells = loaded_cells
+    variants = loaded_variants
+    life = loaded_life
