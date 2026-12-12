@@ -18,7 +18,7 @@ The project uses the Compatibility renderer rather than Forward+ to reduce GPU r
 
 ## Windows executable
 
-A GitHub Actions workflow at .github/workflows/build-windows.yml exports build/PROJECT_ATOM.exe and publishes it as an artifact named PROJECT-ATOM-Windows when the workflow runs successfully.
+A GitHub Actions workflow at .github/workflows/native-windows.yml exports build/PROJECT_ATOM.exe and publishes it as an artifact named PROJECT-ATOM-Windows when the workflow runs successfully.
 
 The export preset is Windows Desktop (64-bit).
 
