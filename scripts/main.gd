@@ -453,12 +453,9 @@ func _load_world() -> void:
     var loaded_cells := PackedByteArray()
     var loaded_variants := PackedByteArray()
     var loaded_life := PackedByteArray()
-    if loaded_cells.hex_decode(parsed.get("cells", "")) != OK:
-        return
-    if loaded_variants.hex_decode(parsed.get("variants", "")) != OK:
-        return
-    if loaded_life.hex_decode(parsed.get("life", "")) != OK:
-        return
+    loaded_cells = PackedByteArray().hex_decode(str(parsed.get("cells", "")))
+    loaded_variants = PackedByteArray().hex_decode(str(parsed.get("variants", "")))
+    loaded_life = PackedByteArray().hex_decode(str(parsed.get("life", "")))
     if loaded_cells.size() != SW * SH or loaded_variants.size() != SW * SH or loaded_life.size() != SW * SH:
         return
     cells = loaded_cells
