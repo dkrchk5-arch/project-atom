@@ -1,198 +1,42 @@
-(() => {
-  "use strict";
-  const canvas = document.getElementById("world");
-  const ctx = canvas.getContext("2d", { alpha: false });
-  const W = canvas.width, H = canvas.height;
-  const EMPTY = 0, SAND = 1, WATER = 2, STONE = 3, WOOD = 4, FIRE = 5, SMOKE = 6;
-  const names = { sand: SAND, water: WATER, stone: STONE, wood: WOOD, fire: FIRE, smoke: SMOKE };
-  const details = {
-    sand: ["Песок", "Гравитация тянет частицы вниз. Песок обтекает препятствия и накапливается в кучах.", "sand-dot"],
-    water: ["Вода", "Жидкость растекается по свободному пространству и заполняет низины.", "water-dot"],
-    stone: ["Камень", "Неподвижный материал. Используй его, чтобы строить стены и удерживать другие частицы.", "stone-dot"],
-    wood: ["Древесина", "Прочная органическая структура. При контакте с огнём постепенно воспламеняется.", "wood-dot"],
-    fire: ["Огонь", "Поднимается вверх, распространяет тепло и может поджечь древесину.", "fire-dot"],
-    smoke: ["Дым", "Лёгкий газ поднимается вверх и медленно рассеивается.", "smoke-dot"]
-  };
-  const palette = {
-    [SAND]: ["#b9915f", "#d0ad78", "#dfc18d", "#a77e4f"],
-    [WATER]: ["#537f8b", "#6798a4", "#7eabb4", "#426b79"],
-    [STONE]: ["#777e78", "#858c85", "#969b92"],
-    [WOOD]: ["#76563d", "#906847", "#a17a52"],
-    [FIRE]: ["#e18a4d", "#d86d42", "#f0b35e"],
-    [SMOKE]: ["#747f79", "#89928b", "#9aa19a"]
-  };
-  const grid = new Uint8Array(W * H);
-  const life = new Uint8Array(W * H);
-  const moved = new Uint8Array(W * H);
-  let selected = "sand", tool = "brush", brushSize = 4, paused = false, drawing = false;
-  let previous = null, frame = 0, lastFpsTime = performance.now(), fpsFrames = 0;
-  let particleTotal = 0;
-  const index = (x, y) => y * W + x;
-  const inside = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
-  const random = n => Math.floor(Math.random() * n);
-  const get = (x, y) => inside(x, y) ? grid[index(x, y)] : STONE;
-  function set(x, y, type) {
-    if (!inside(x, y)) return;
-    const i = index(x, y);
-    if (grid[i] === EMPTY && type !== EMPTY) particleTotal++;
-    if (grid[i] !== EMPTY && type === EMPTY) particleTotal--;
-    grid[i] = type;
-    life[i] = type === FIRE ? 24 + random(30) : type === SMOKE ? 70 + random(80) : 0;
-  }
-  function swap(a, b) {
-    const t = grid[a]; grid[a] = grid[b]; grid[b] = t;
-    const l = life[a]; life[a] = life[b]; life[b] = l;
-    moved[a] = 1; moved[b] = 1;
-  }
-  function clearWorld() { grid.fill(EMPTY); life.fill(0); moved.fill(0); particleTotal = 0; }
-  function addMaterial(x, y, type) {
-    const r = brushSize - 1;
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (dx * dx + dy * dy > r * r + 1) continue;
-      const px = x + dx, py = y + dy;
-      if (!inside(px, py)) continue;
-      const i = index(px, py);
-      if (type === EMPTY || grid[i] === EMPTY) set(px, py, type);
-    }
-  }
-  function drawLine(a, b, type) {
-    const dx = b.x - a.x, dy = b.y - a.y, steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
-    for (let s = 0; s <= steps; s++) addMaterial(Math.round(a.x + dx * s / steps), Math.round(a.y + dy * s / steps), type);
-  }
-  function updateCell(x, y) {
-    const i = index(x, y), type = grid[i];
-    if (!type || moved[i]) return;
-    const dir = Math.random() < .5 ? -1 : 1;
-    const below = get(x, y + 1);
-    if (type === SAND) {
-      if (below === EMPTY || below === WATER) { swap(i, index(x, y + 1)); return; }
-      if (get(x + dir, y + 1) === EMPTY || get(x + dir, y + 1) === WATER) { swap(i, index(x + dir, y + 1)); return; }
-      if (get(x - dir, y + 1) === EMPTY || get(x - dir, y + 1) === WATER) { swap(i, index(x - dir, y + 1)); return; }
-    } else if (type === WATER) {
-      if (below === EMPTY) { swap(i, index(x, y + 1)); return; }
-      if (get(x + dir, y + 1) === EMPTY) { swap(i, index(x + dir, y + 1)); return; }
-      if (get(x - dir, y + 1) === EMPTY) { swap(i, index(x - dir, y + 1)); return; }
-      const spread = 1 + random(4);
-      for (let d = 1; d <= spread; d++) {
-        if (get(x + dir * d, y) !== EMPTY) break;
-        if (d === spread) { swap(i, index(x + dir * d, y)); return; }
-      }
-    } else if (type === FIRE) {
-      if (get(x, y - 1) === EMPTY && Math.random() < .65) { swap(i, index(x, y - 1)); return; }
-      for (const [nx, ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]) {
-        if (get(nx, ny) === WOOD && Math.random() < .035) set(nx, ny, FIRE);
-      }
-      if (--life[i] <= 0) set(x, y, Math.random() < .45 ? SMOKE : EMPTY);
-    } else if (type === SMOKE) {
-      if (get(x, y - 1) === EMPTY && Math.random() < .7) { swap(i, index(x, y - 1)); return; }
-      if (get(x + dir, y - 1) === EMPTY && Math.random() < .35) { swap(i, index(x + dir, y - 1)); return; }
-      if (--life[i] <= 0) set(x, y, EMPTY);
-    }
-  }
-  function simulate() {
-    moved.fill(0);
-    for (let y = H - 2; y >= 0; y--) {
-      if (Math.random() < .5) {
-        for (let x = 1; x < W - 1; x++) updateCell(x, y);
-      } else {
-        for (let x = W - 2; x > 0; x--) updateCell(x, y);
-      }
-    }
-  }
-  function render() {
-    const image = ctx.createImageData(W, H), data = image.data;
-    const background = [22, 28, 24];
-    for (let i = 0; i < grid.length; i++) {
-      const type = grid[i], p = i * 4;
-      if (!type) { data[p] = background[0]; data[p+1] = background[1]; data[p+2] = background[2]; }
-      else {
-        const c = palette[type][(i * 13 + (life[i] || 0)) % palette[type].length];
-        const n = parseInt(c.slice(1), 16);
-        data[p] = n >> 16 & 255; data[p+1] = n >> 8 & 255; data[p+2] = n & 255;
-      }
-      data[p+3] = 255;
-    }
-    ctx.putImageData(image, 0, 0);
-    // Fine, restrained grain gives materials a tactile pixel surface.
-    ctx.globalAlpha = .12; ctx.fillStyle = "#e9e2cf";
-    for (let k = 0; k < 100; k++) {
-      const x = (k * 73 + frame * 3) % W, y = (k * 41 + frame) % H;
-      if (grid[index(x,y)] !== EMPTY) ctx.fillRect(x,y,1,1);
-    }
-    ctx.globalAlpha = 1;
-  }
-  function pointerPosition(event) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: Math.max(0, Math.min(W - 1, Math.floor((event.clientX - rect.left) / rect.width * W))),
-      y: Math.max(0, Math.min(H - 1, Math.floor((event.clientY - rect.top) / rect.height * H))) };
-  }
-  function applyAt(pos, erase = false) {
-    const type = erase || tool === "erase" ? EMPTY : names[selected];
-    if (tool === "line" && previous && drawing) drawLine(previous, pos, type);
-    else addMaterial(pos.x, pos.y, type);
-    previous = pos;
-  }
-  canvas.addEventListener("pointerdown", e => {
-    drawing = true; canvas.setPointerCapture(e.pointerId);
-    previous = pointerPosition(e); applyAt(previous, e.button === 2);
-    document.getElementById("emptyHint").classList.add("hidden");
-  });
-  canvas.addEventListener("pointermove", e => {
-    const pos = pointerPosition(e);
-    document.getElementById("cursorReadout").textContent = `X: ${String(pos.x).padStart(3,"0")}  Y: ${String(pos.y).padStart(3,"0")}`;
-    if (drawing) applyAt(pos, e.buttons === 2);
-  });
-  canvas.addEventListener("pointerup", () => { drawing = false; previous = null; });
-  canvas.addEventListener("pointercancel", () => { drawing = false; previous = null; });
-  canvas.addEventListener("contextmenu", e => e.preventDefault());
-  canvas.addEventListener("wheel", e => {
-    e.preventDefault(); brushSize = Math.max(1, Math.min(14, brushSize + (e.deltaY < 0 ? 1 : -1)));
-    document.getElementById("brushSize").value = brushSize;
-    document.getElementById("brushSizeValue").textContent = brushSize;
-  }, { passive: false });
-  document.querySelectorAll(".material-button").forEach(button => button.addEventListener("click", () => selectMaterial(button.dataset.material)));
-  function selectMaterial(key) {
-    selected = key;
-    document.querySelectorAll(".material-button").forEach(b => b.classList.toggle("selected", b.dataset.material === key));
-    const [name, description, dot] = details[key];
-    document.getElementById("selectedName").textContent = name;
-    document.getElementById("selectedDescription").textContent = description;
-    document.querySelector(".detail-dot").className = "detail-dot " + dot;
-  }
-  document.querySelectorAll(".tool-button").forEach(button => button.addEventListener("click", () => {
-    tool = button.dataset.tool;
-    document.querySelectorAll(".tool-button").forEach(b => b.classList.toggle("active", b === button));
-  }));
-  document.getElementById("brushSize").addEventListener("input", e => {
-    brushSize = Number(e.target.value); document.getElementById("brushSizeValue").textContent = brushSize;
-  });
-  function togglePause() {
-    paused = !paused; document.getElementById("pauseIcon").textContent = paused ? "▶" : "Ⅱ";
-    document.querySelector(".canvas-topline span").innerHTML = '<i class="tiny-live"></i> ' + (paused ? "SIMULATION PAUSED" : "SIMULATION RUNNING");
-  }
-  document.getElementById("pauseButton").addEventListener("click", togglePause);
-  document.getElementById("clearButton").addEventListener("click", () => { clearWorld(); document.getElementById("emptyHint").classList.remove("hidden"); });
-  document.getElementById("resetButton").addEventListener("click", () => { clearWorld(); paused = false; document.getElementById("pauseIcon").textContent = "Ⅱ"; document.querySelector(".canvas-topline span").innerHTML = '<i class="tiny-live"></i> SIMULATION RUNNING'; document.getElementById("emptyHint").classList.remove("hidden"); });
-  window.addEventListener("keydown", e => {
-    if (e.target.matches("input")) return;
-    if (e.code === "Space") { e.preventDefault(); togglePause(); }
-    const keys = { "1":"sand","2":"water","3":"stone","4":"wood","5":"fire","6":"smoke" };
-    if (keys[e.key]) selectMaterial(keys[e.key]);
-    if (e.key.toLowerCase() === "b") tool = "brush";
-    if (e.key.toLowerCase() === "e") tool = "erase";
-    if (e.key.toLowerCase() === "l") tool = "line";
-    if (["b","e","l"].includes(e.key.toLowerCase())) document.querySelectorAll(".tool-button").forEach(b => b.classList.toggle("active", b.dataset.tool === tool));
-  });
-  function loop(now) {
-    if (!paused) { for (let n = 0; n < 2; n++) simulate(); }
-    render(); frame++; fpsFrames++;
-    if (now - lastFpsTime >= 1000) {
-      document.getElementById("fpsCount").textContent = fpsFrames;
-      fpsFrames = 0; lastFpsTime = now;
-      document.getElementById("particleCount").textContent = particleTotal.toLocaleString("ru-RU");
-    }
-    requestAnimationFrame(loop);
-  }
-  render();
-  requestAnimationFrame(loop);
+(()=>{'use strict';
+const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d',{alpha:false}),W=320,H=180;
+const E=0,S=1,A=2,R=3,D=4,F=5,M=6;
+const grid=new Uint8Array(W*H),life=new Uint8Array(W*H),variant=new Uint8Array(W*H),moved=new Uint8Array(W*H);
+const colors={1:[[202,164,105],[215,181,125],[188,145,86],[226,198,147],[197,156,98]],2:[[83,132,145],[101,153,164],[72,117,132],[126,171,178]],3:[[111,119,108],[133,139,126],[151,153,137]],4:[[119,83,54],[145,103,66],[164,123,79]],5:[[218,112,62],[236,151,73],[190,78,49]],6:[[112,124,115],[133,143,131],[151,157,144]]};
+const names={sand:S,water:A,stone:R,wood:D,fire:F,smoke:M};let material='sand',tool='brush',size=4,paused=false,drag=false,last=null,tick=0,frames=0,lastFps=performance.now();
+const idx=(x,y)=>y*W+x,inside=(x,y)=>x>=0&&x<W&&y>=0&&y<H,at=(x,y)=>inside(x,y)?grid[idx(x,y)]:R;
+function put(x,y,t){if(!inside(x,y))return;let i=idx(x,y);grid[i]=t;variant[i]=Math.random()*((colors[t]||[[0]]).length)|0;life[i]=t===F?28+(Math.random()*35|0):t===M?80+(Math.random()*80|0):0}
+function swap(a,b){[grid[a],grid[b]]=[grid[b],grid[a]];[life[a],life[b]]=[life[b],life[a]];[variant[a],variant[b]]=[variant[b],variant[a]];moved[a]=moved[b]=1}
+function clear(){grid.fill(0);life.fill(0);variant.fill(0)}
+function brush(x,y,t){let r=size-1;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r+1&&inside(x+dx,y+dy)){let i=idx(x+dx,y+dy);if(t===E||grid[i]===E)put(x+dx,y+dy,t)}}
+function line(a,b,t){let n=Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y),1);for(let j=0;j<=n;j++)brush(Math.round(a.x+(b.x-a.x)*j/n),Math.round(a.y+(b.y-a.y)*j/n),t)}
+function update(x,y){let i=idx(x,y),t=grid[i];if(!t||moved[i])return;let d=Math.random()<.5?-1:1,b=at(x,y+1);
+if(t===S){if(b===E||b===A){swap(i,idx(x,y+1));return}if(at(x+d,y+1)===E||at(x+d,y+1)===A){swap(i,idx(x+d,y+1));return}if(at(x-d,y+1)===E||at(x-d,y+1)===A){swap(i,idx(x-d,y+1));return}}
+if(t===A){if(b===E){swap(i,idx(x,y+1));return}if(at(x+d,y+1)===E){swap(i,idx(x+d,y+1));return}if(at(x-d,y+1)===E){swap(i,idx(x-d,y+1));return}let run=1+(Math.random()*5|0);for(let k=1;k<=run;k++){if(at(x+d*k,y)!==E)break;if(k===run){swap(i,idx(x+d*k,y));return}}}
+if(t===F){if(at(x,y-1)===E&&Math.random()<.7){swap(i,idx(x,y-1));return}for(let [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]])if(at(nx,ny)===D&&Math.random()<.045)put(nx,ny,F);if(--life[i]<=0)put(x,y,Math.random()<.55?M:E)}
+if(t===M){if(at(x,y-1)===E&&Math.random()<.65){swap(i,idx(x,y-1));return}if(at(x+d,y-1)===E&&Math.random()<.3){swap(i,idx(x+d,y-1));return}if(--life[i]<=0)put(x,y,E)}
+}
+function simulate(){moved.fill(0);for(let y=H-2;y>=1;y--){if(Math.random()<.5){for(let x=1;x<W-1;x++)update(x,y)}else for(let x=W-2;x>0;x--)update(x,y)}}
+function scene(){// fixed chamber architecture and a starting test bed
+for(let x=0;x<W;x++){put(x,H-3,R);put(x,H-2,R);put(x,H-1,R)}
+for(let y=H-15;y<H-3;y++){put(34,y,R);put(285,y,R)}
+for(let x=34;x<92;x++)put(x,H-15,R);for(let x=218;x<286;x++)put(x,H-15,R);
+for(let x=125;x<194;x++)put(x,H-31,R);
+for(let x=143;x<177;x++)for(let y=H-32;y<H-31;y++)put(x,y,E);
+for(let x=48;x<82;x++)for(let y=H-19;y<H-15;y++)put(x,y,D);
+for(let x=110;x<209;x++){let h=1+Math.floor(Math.sin(x*.19)*1.5+Math.random()*1.5);for(let j=0;j<h;j++)put(x,H-33-j,S)}
+}
+scene();
+function render(){let im=ctx.createImageData(W,H),p=im.data;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=idx(x,y),o=i*4,t=grid[i],c;if(!t){let wall=(x<4||x>W-5||y>H-4);let v=wall?43:((x*13+y*7)%17===0?29:24);c=wall?[63,68,57]:[v,v+5,v+1]}else{let base=colors[t][variant[i]%colors[t].length];c=base;if(t===A&&y%4===0)c=[base[0]+5,base[1]+7,base[2]+7];if(t===F&&life[i]%4===0)c=[245,177,91]}p[o]=c[0];p[o+1]=c[1];p[o+2]=c[2];p[o+3]=255}ctx.putImageData(im,0,0)}
+function pos(e){let r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(W-1,Math.floor((e.clientX-r.left)/r.width*W))),y:Math.max(0,Math.min(H-1,Math.floor((e.clientY-r.top)/r.height*H)))}}
+function apply(p,erase=false){let t=erase||tool==='erase'?E:names[material];if(tool==='line'&&last&&drag)line(last,p,t);else brush(p.x,p.y,t);last=p}
+canvas.addEventListener('pointerdown',e=>{drag=true;canvas.setPointerCapture(e.pointerId);last=pos(e);apply(last,e.button===2)});canvas.addEventListener('pointermove',e=>{if(drag)apply(pos(e),e.buttons===2)});for(let ev of ['pointerup','pointercancel'])canvas.addEventListener(ev,()=>{drag=false;last=null});canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{e.preventDefault();size=Math.max(1,Math.min(12,size+(e.deltaY<0?1:-1)));document.querySelector('#size').value=size;document.querySelector('#sizeValue').value=size},{passive:false});
+document.querySelectorAll('.material').forEach(b=>b.onclick=()=>choose(b.dataset.material));function choose(k){material=k;document.querySelectorAll('.material').forEach(b=>b.classList.toggle('active',b.dataset.material===k))}
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('active',x===b))});
+document.querySelector('#size').oninput=e=>{size=+e.target.value;document.querySelector('#sizeValue').value=size};
+document.querySelector('#pause').onclick=()=>{paused=!paused;document.querySelector('#simState').textContent=paused?'SIMULATION PAUSED':'SIMULATION ACTIVE';document.querySelector('#pause').textContent=paused?'▶':'Ⅱ'};
+document.querySelector('#reset').onclick=()=>{clear();scene();paused=false;document.querySelector('#simState').textContent='SIMULATION ACTIVE';document.querySelector('#pause').textContent='Ⅱ'};
+window.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.code==='Space'){e.preventDefault();document.querySelector('#pause').click()}if('123456'.includes(e.key))choose(['sand','water','stone','wood','fire','smoke'][+e.key-1]);if(e.key.toLowerCase()==='b')document.querySelector('[data-tool=brush]').click();if(e.key.toLowerCase()==='e')document.querySelector('[data-tool=erase]').click();if(e.key.toLowerCase()==='l')document.querySelector('[data-tool=line]').click()});
+function loop(now){if(!paused){simulate();simulate()}render();frames++;if(now-lastFps>1000){document.querySelector('#fps').textContent=frames;frames=0;lastFps=now;document.querySelector('#count').textContent=grid.reduce((a,v)=>a+(v!==0),0).toLocaleString('ru-RU')}tick++;requestAnimationFrame(loop)}render();requestAnimationFrame(loop);
 })();
